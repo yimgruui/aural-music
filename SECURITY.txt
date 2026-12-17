@@ -1,0 +1,1 @@
+Security and data reporting policy: SECURITY.md. Send vulnerability reports through the repository's private vulnerability reporting page, not a public issue.

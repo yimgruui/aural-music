@@ -1,0 +1,5 @@
+Aural Music includes third-party open-source software and data. The license texts and notices packaged in each APK are included in the app's **Settings → About → Open-source licenses and source** page and in the matching `Aural-Music-<version>-LICENSES.zip` release asset.
+
+The release asset bundle also includes the resolved runtime dependency list and APK file inventory. The FFmpeg fallback decoder is LGPL-2.1-or-later; the matching source archive, decoder build metadata, and checksum are attached to the release. Review the source archive's build instructions and the bundled `ffmpeg-build.txt` when rebuilding that decoder. See the APK checksum before installing or mirroring assets.
+
+This notice is a summary. Refer to the exact release bundle for component-level license texts and attribution.

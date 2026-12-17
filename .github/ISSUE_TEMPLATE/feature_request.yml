@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest an improvement for Aural Music
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: Do not attach exported backups or reveal private server details. Describe the user need and TV-remote workflow.
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: remote
+    attributes:
+      label: Remote-control interaction
+      description: Explain expected focus, D-pad, Select, and Back behavior.
+    validations:
+      required: true

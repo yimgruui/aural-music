@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability reporting
+    url: https://github.com/yimgruui/aural-music/security/advisories/new
+    about: Send security reports privately; do not post credentials, hostnames, or exploit details publicly.
+  - name: Installation, upgrade, and backup guide
+    url: https://github.com/yimgruui/aural-music/blob/main/INSTALLATION.md
+    about: Read the user guide before reporting install or restore problems.
