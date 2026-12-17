@@ -51,7 +51,7 @@ jobs:
           "$aapt_path" dump badging "$release_dir/$apk" > "$release_dir/badging.txt"
           grep -Fq "package: name='dev.aural.tvmusic'" "$release_dir/badging.txt"
           grep -Fq "versionName='$version'" "$release_dir/badging.txt"
-          version_code="$(sed -n "1s/.*versionCode:'\\([^']*\\)'.*/\\1/p" "$release_dir/badging.txt")"
+          version_code="$(sed -n "1s/.*versionCode='\\([^']*\\)'.*/\\1/p" "$release_dir/badging.txt")"
           grep -Fxq "versionName=$version" "$release_dir/release-build-info.txt"
           grep -Fxq "versionCode=$version_code" "$release_dir/release-build-info.txt"
           grep -Fxq 'package=dev.aural.tvmusic' "$release_dir/release-build-info.txt"
