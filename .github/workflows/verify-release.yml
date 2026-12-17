@@ -3,6 +3,12 @@ name: Verify published Aural Music release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Validate this release's assets (including a maintainer-only draft)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -30,10 +36,16 @@ jobs:
       - name: Download and verify release assets
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME:?release tag is missing}"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            tag="${RELEASE_TAG:?release tag input is missing}"
+          else
+            tag="${GITHUB_REF_NAME:?release tag is missing}"
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid release tag.' >&2; exit 1; }
           version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
           mkdir -p "$release_dir"
