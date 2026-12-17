@@ -3,12 +3,6 @@ name: Verify published Aural Music release
 on:
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Validate this release's assets (including a maintainer-only draft)
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -36,15 +30,10 @@ jobs:
       - name: Download release assets
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            tag="${RELEASE_TAG:?release tag input is missing}"
-          else
-            tag="${GITHUB_REF_NAME:?release tag is missing}"
-          fi
+          tag="${GITHUB_REF_NAME:?release tag is missing}"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid release tag.' >&2; exit 1; }
           release_dir="$RUNNER_TEMP/aural-release"
           rm -rf "$release_dir"
@@ -52,12 +41,10 @@ jobs:
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$release_dir"
 
       - name: Verify APK checksum and package metadata
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then tag="$RELEASE_TAG"; else tag="$GITHUB_REF_NAME"; fi
+          tag="${GITHUB_REF_NAME:?release tag is missing}"
           version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
           apk="Aural-Music-${version}.apk"
@@ -75,12 +62,10 @@ jobs:
           version_code="$(sed -n "1s/.*versionCode='\\([^']*\\)'.*/\\1/p" "$release_dir/badging.txt")"
 
       - name: Verify APK signature and build record
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then tag="$RELEASE_TAG"; else tag="$GITHUB_REF_NAME"; fi
+          tag="${GITHUB_REF_NAME:?release tag is missing}"
           version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
           apk="Aural-Music-${version}.apk"
@@ -96,12 +81,10 @@ jobs:
           (cd "$release_dir" && sha256sum -c release-build-info.sha256)
 
       - name: Verify license and matching source assets
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then tag="$RELEASE_TAG"; else tag="$GITHUB_REF_NAME"; fi
+          tag="${GITHUB_REF_NAME:?release tag is missing}"
           version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
           license_bundle="Aural-Music-${version}-LICENSES.zip"
