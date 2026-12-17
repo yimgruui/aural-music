@@ -33,7 +33,7 @@ jobs:
           yes | "$sdkmanager_path" --licenses >/dev/null || true
           "$sdkmanager_path" --install 'build-tools;36.0.0'
 
-      - name: Download and verify release assets
+      - name: Download release assets
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
@@ -46,11 +46,20 @@ jobs:
             tag="${GITHUB_REF_NAME:?release tag is missing}"
           fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid release tag.' >&2; exit 1; }
-          version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
+          rm -rf "$release_dir"
           mkdir -p "$release_dir"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$release_dir"
 
+      - name: Verify APK checksum and package metadata
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then tag="$RELEASE_TAG"; else tag="$GITHUB_REF_NAME"; fi
+          version="${tag#v}"
+          release_dir="$RUNNER_TEMP/aural-release"
           apk="Aural-Music-${version}.apk"
           checksum="$apk.sha256"
           test -s "$release_dir/$apk"
@@ -64,15 +73,37 @@ jobs:
           grep -Fq "package: name='dev.aural.tvmusic'" "$release_dir/badging.txt"
           grep -Fq "versionName='$version'" "$release_dir/badging.txt"
           version_code="$(sed -n "1s/.*versionCode='\\([^']*\\)'.*/\\1/p" "$release_dir/badging.txt")"
+
+      - name: Verify APK signature and build record
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then tag="$RELEASE_TAG"; else tag="$GITHUB_REF_NAME"; fi
+          version="${tag#v}"
+          release_dir="$RUNNER_TEMP/aural-release"
+          apk="Aural-Music-${version}.apk"
+          version_code="$(sed -n "1s/.*versionCode='\\([^']*\\)'.*/\\1/p" "$release_dir/badging.txt")"
+          apksigner_path="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools/36.0.0/apksigner"
+          cert_report="$release_dir/certificate.txt"
+          "$apksigner_path" verify --verbose --print-certs "$release_dir/$apk" > "$cert_report"
+          grep -Fq 'Signer #1 certificate SHA-256 digest: d49d311417acffd1e82dcab613ab7cfe517db0bc774c9fbb1afade85e2f0f27b' "$cert_report"
           grep -Fxq "versionName=$version" "$release_dir/release-build-info.txt"
           grep -Fxq "versionCode=$version_code" "$release_dir/release-build-info.txt"
           grep -Fxq 'package=dev.aural.tvmusic' "$release_dir/release-build-info.txt"
           grep -Fxq 'signingCertificateSha256=d49d311417acffd1e82dcab613ab7cfe517db0bc774c9fbb1afade85e2f0f27b' "$release_dir/release-build-info.txt"
           (cd "$release_dir" && sha256sum -c release-build-info.sha256)
-          cert_report="$release_dir/certificate.txt"
-          "$apksigner_path" verify --verbose --print-certs "$release_dir/$apk" > "$cert_report"
-          grep -Fq 'Signer #1 certificate SHA-256 digest: d49d311417acffd1e82dcab613ab7cfe517db0bc774c9fbb1afade85e2f0f27b' "$cert_report"
 
+      - name: Verify license and matching source assets
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then tag="$RELEASE_TAG"; else tag="$GITHUB_REF_NAME"; fi
+          version="${tag#v}"
+          release_dir="$RUNNER_TEMP/aural-release"
           license_bundle="Aural-Music-${version}-LICENSES.zip"
           test -s "$release_dir/$license_bundle"
           source_version="$(sed -n 's/^decoderVersion=//p' "$release_dir/ffmpeg-source-info.txt")"
