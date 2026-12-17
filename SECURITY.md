@@ -12,4 +12,4 @@ The app handles local files, SAF grants, server profiles, encrypted saved passwo
 
 ## Supported release
 
-Report against the newest signed version listed on [Releases](https://github.com/yimgruui/aural-music/releases). Older versions may not receive fixes.
+After releases begin, report against the newest signed version listed on [Releases](https://github.com/yimgruui/aural-music/releases). Security reports are accepted before the first APK is published; older versions may not receive fixes.

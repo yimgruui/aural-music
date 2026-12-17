@@ -7,7 +7,7 @@ Aural Music is a local-first music player for Android TV. It plays music selecte
 
 ## Download
 
-Download the APK and its SHA-256 checksum from [GitHub Releases](https://github.com/yimgruui/aural-music/releases). Verify the checksum before installing. The current public build is an early-access release; Android TV/box models and NAS products are not broadly qualified.
+No APK has been published yet. When the first build is released, it will be an early-access prerelease with its APK and SHA-256 checksum on [GitHub Releases](https://github.com/yimgruui/aural-music/releases). Verify the checksum before installing. Android TV/box models and NAS products are not broadly qualified.
 
 ## What it does
 

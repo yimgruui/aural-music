@@ -55,11 +55,11 @@ jobs:
           grep -Fxq "versionName=$version" "$release_dir/release-build-info.txt"
           grep -Fxq "versionCode=$version_code" "$release_dir/release-build-info.txt"
           grep -Fxq 'package=dev.aural.tvmusic' "$release_dir/release-build-info.txt"
-          grep -Fxq 'signingCertificateSha256=d49d311417acffd1e82dcab613ab7cfe517db0bc774c9fbb1afade85f0f27b' "$release_dir/release-build-info.txt"
+          grep -Fxq 'signingCertificateSha256=d49d311417acffd1e82dcab613ab7cfe517db0bc774c9fbb1afade85e2f0f27b' "$release_dir/release-build-info.txt"
           (cd "$release_dir" && sha256sum -c release-build-info.sha256)
           cert_report="$release_dir/certificate.txt"
           "$apksigner_path" verify --verbose --print-certs "$release_dir/$apk" > "$cert_report"
-          grep -Fq 'Signer #1 certificate SHA-256 digest: d49d311417acffd1e82dcab613ab7cfe517db0bc774c9fbb1afade85f0f27b' "$cert_report"
+          grep -Fq 'Signer #1 certificate SHA-256 digest: d49d311417acffd1e82dcab613ab7cfe517db0bc774c9fbb1afade85e2f0f27b' "$cert_report"
 
           license_bundle="Aural-Music-${version}-LICENSES.zip"
           test -s "$release_dir/$license_bundle"
