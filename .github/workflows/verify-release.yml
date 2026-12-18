@@ -87,6 +87,7 @@ jobs:
           tag="${GITHUB_REF_NAME:?release tag is missing}"
           version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
+          apk="Aural-Music-${version}.apk"
           license_bundle="Aural-Music-${version}-LICENSES.zip"
           test -s "$release_dir/$license_bundle"
           source_version="$(sed -n 's/^decoderVersion=//p' "$release_dir/ffmpeg-source-info.txt")"
