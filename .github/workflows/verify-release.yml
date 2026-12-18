@@ -96,6 +96,108 @@ jobs:
           test -s "$release_dir/$source_archive"
           test -s "$release_dir/$source_checksum"
           (cd "$release_dir" && sha256sum -c "$source_checksum")
+          python3 - "$release_dir" "$apk" <<'PY'
+          import gzip
+          import hashlib
+          from pathlib import Path
+          import re
+          import struct
+          import sys
+          import zipfile
+
+          root = Path(sys.argv[1])
+          apk_path = root / sys.argv[2]
+          info_path = root / 'okhttp-public-suffix-source-info.txt'
+          values = {}
+          for line in info_path.read_text(encoding='utf-8').splitlines():
+              key, separator, value = line.partition('=')
+              if not separator or not key or key in values:
+                  raise SystemExit('Malformed OkHttp source metadata.')
+              values[key] = value
+          version = values.get('okhttpVersion', '')
+          if not re.fullmatch(r'[0-9A-Za-z.+-]+', version):
+              raise SystemExit('Invalid OkHttp source version.')
+          source_name = f'okhttp-{version}-public_suffix_list.dat'
+          if values.get('sourceFilename') != source_name:
+              raise SystemExit('OkHttp source filename does not match its version.')
+          if not re.fullmatch(r'[0-9a-f]{40}', values.get('sourceCommit', '')):
+              raise SystemExit('Invalid OkHttp upstream commit.')
+          source_url = values.get('sourceUrl', '')
+          expected_upstream_path = f'/parent-{version}/okhttp/src/test/resources/okhttp3/internal/publicsuffix/public_suffix_list.dat'
+          if (not source_url.startswith('https://github.com/square/okhttp/blob/')
+                  or not source_url.endswith(expected_upstream_path)):
+              raise SystemExit('Invalid OkHttp source URL.')
+          source_path = root / source_name
+          checksum_path = root / f'{source_name}.sha256'
+          source_bytes = source_path.read_bytes()
+          source_sha = hashlib.sha256(source_bytes).hexdigest()
+          checksum_lines = checksum_path.read_text(encoding='ascii').splitlines()
+          if checksum_lines != [f'{source_sha}  {source_name}'] or source_sha != values.get('sourceSha256'):
+              raise SystemExit('OkHttp Public Suffix List source checksum mismatch.')
+          if b'Mozilla Public\n// License, v. 2.0.' not in source_bytes or b'copy of the MPL' not in source_bytes:
+              raise SystemExit('MPL-2.0 source header is missing.')
+          runtime = (root / 'runtime-dependencies.txt').read_text(encoding='utf-8')
+          dependency = re.compile(r'groupId: "com\.squareup\.okhttp3"\s+artifactId: "okhttp"\s+version: "([^"]+)"')
+          if dependency.findall(runtime) != [version]:
+              raise SystemExit('OkHttp source version does not match the release runtime inventory.')
+          rules, exceptions = set(), set()
+          rule_size = exception_size = 0
+          for raw_line in source_bytes.split(b'\n'):
+              if raw_line.endswith(b'\r'):
+                  raw_line = raw_line[:-1]
+              line = raw_line.decode('utf-8')
+              if not line or all(ord(character) <= 0x20 for character in line) or line.startswith('//'):
+                  continue
+              encoded = line.encode('utf-8')
+              if encoded.startswith(b'!'):
+                  rule = encoded[1:]
+                  exception_size += len(rule) + 1
+                  exceptions.add(rule)
+              else:
+                  rule = encoded
+                  rule_size += len(rule) + 1
+                  rules.add(rule)
+          regular = b''.join(rule + b'\n' for rule in sorted(rules))
+          exceptional = b''.join(rule + b'\n' for rule in sorted(exceptions))
+          payload = struct.pack('>I', rule_size) + regular + struct.pack('>I', exception_size) + exceptional
+          resource_path = values.get('compiledResourcePath', '')
+          if resource_path != 'okhttp3/internal/publicsuffix/publicsuffixes.gz':
+              raise SystemExit('Unexpected compiled OkHttp Public Suffix List resource path.')
+          with zipfile.ZipFile(apk_path) as archive:
+              compiled = archive.read(resource_path)
+          if hashlib.sha256(compiled).hexdigest() != values.get('compiledResourceSha256'):
+              raise SystemExit('APK OkHttp resource checksum mismatch.')
+          if hashlib.sha256(payload).hexdigest() != values.get('compiledPayloadSha256') or gzip.decompress(compiled) != payload:
+              raise SystemExit('MPL source does not reconstruct the OkHttp resource in the APK.')
+          app_version_match = re.fullmatch(r'Aural-Music-(.+)\.apk', apk_path.name)
+          if not app_version_match:
+              raise SystemExit('Release APK filename does not contain a valid Aural version.')
+          app_version = app_version_match.group(1)
+          license_bundle = root / f'Aural-Music-{app_version}-LICENSES.zip'
+          fixed_license_paths = {
+              'assets/AURAL-LICENSE.txt', 'assets/THIRD_PARTY_NOTICES.txt',
+              'assets/licenses/GUAVA-LICENSE.txt', 'assets/licenses/MBASSADOR-LICENSE.txt',
+              'assets/licenses/SLF4J-LICENSE.txt', 'assets/licenses/MPL-2.0.txt',
+              'META-INF/LICENSE.md', 'okhttp3/internal/publicsuffix/NOTICE',
+              'META-INF/media3-ffmpeg-decoder/COPYING.LGPLv2.1',
+              'META-INF/media3-ffmpeg-decoder/ffmpeg-build.txt',
+          }
+          with zipfile.ZipFile(apk_path) as apk, zipfile.ZipFile(license_bundle) as licenses:
+              apk_paths = set(apk.namelist())
+              expected_license_paths = {
+                  path for path in apk_paths
+                  if path.startswith('assets/licenses/')
+                  or path.startswith('META-INF/NOTICE')
+                  or (path.startswith('META-INF/androidx/') and path.endswith('/LICENSE.txt'))
+                  or path.startswith('META-INF/media3-ffmpeg-decoder/')
+              }
+              expected_license_paths.update(fixed_license_paths)
+              if set(licenses.namelist()) != expected_license_paths:
+                  raise SystemExit('License bundle contains missing or unreviewed APK paths.')
+              for path in expected_license_paths:
+                  if not apk.read(path) or apk.read(path) != licenses.read(path):
+                      raise SystemExit(f'License/source notice mismatch at {path}.')
+          PY
           unzip -Z1 "$release_dir/$license_bundle" > "$release_dir/license-files.txt"
           grep -Fxq 'META-INF/media3-ffmpeg-decoder/COPYING.LGPLv2.1' "$release_dir/license-files.txt"
           grep -Fxq 'assets/AURAL-LICENSE.txt' "$release_dir/license-files.txt"
@@ -107,4 +209,38 @@ jobs:
           grep -Fxq 'META-INF/androidx/room/room-common/LICENSE.txt' "$release_dir/license-files.txt"
           test -s "$release_dir/runtime-dependencies.txt"
           test -s "$release_dir/release-apk-file-list.txt"
+          python3 - "$release_dir" "$version" "$source_version" <<'PY'
+          from pathlib import Path
+          import sys
+
+          root = Path(sys.argv[1])
+          version, decoder_version = sys.argv[2], sys.argv[3]
+          source_info = {}
+          for line in (root / 'okhttp-public-suffix-source-info.txt').read_text(encoding='utf-8').splitlines():
+              key, separator, value = line.partition('=')
+              if not separator or not key or key in source_info:
+                  raise SystemExit('Malformed OkHttp source metadata.')
+              source_info[key] = value
+          okhttp_version = source_info.get('okhttpVersion', '')
+          expected = {
+              f'Aural-Music-{version}.apk',
+              f'Aural-Music-{version}.apk.sha256',
+              f'Aural-Music-{version}-LICENSES.zip',
+              f'media3-ffmpeg-decoder-{decoder_version}-ffmpeg-source.tar.xz',
+              f'media3-ffmpeg-decoder-{decoder_version}-ffmpeg-source.tar.xz.sha256',
+              'ffmpeg-source-info.txt',
+              f'okhttp-{okhttp_version}-public_suffix_list.dat',
+              f'okhttp-{okhttp_version}-public_suffix_list.dat.sha256',
+              'okhttp-public-suffix-source-info.txt',
+              'runtime-dependencies.txt',
+              'release-apk-file-list.txt',
+              'release-build-info.txt',
+              'release-build-info.sha256',
+              'LICENSE.md', 'REBUILDING.md', 'INSTALLATION.md', 'PRIVACY.md',
+          }
+          temporary = {'badging.txt', 'certificate.txt', 'license-files.txt'}
+          actual = {path.name for path in root.iterdir()}
+          if actual != expected | temporary:
+              raise SystemExit(f'Public release asset inventory mismatch: {sorted(actual ^ (expected | temporary))}')
+          PY
           echo "Verified $tag: package dev.aural.tvmusic, signed APK, SHA-256 and license/source assets present."
