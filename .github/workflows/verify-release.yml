@@ -3,6 +3,12 @@ name: Verify published Aural Music release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to verify
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -10,6 +16,8 @@ permissions:
 jobs:
   verify-assets:
     runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Check out release portal
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME:?release tag is missing}"
+          tag="${RELEASE_TAG:?release tag is missing}"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid release tag.' >&2; exit 1; }
           release_dir="$RUNNER_TEMP/aural-release"
           rm -rf "$release_dir"
@@ -44,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME:?release tag is missing}"
+          tag="${RELEASE_TAG:?release tag is missing}"
           version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
           apk="Aural-Music-${version}.apk"
@@ -65,7 +73,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME:?release tag is missing}"
+          tag="${RELEASE_TAG:?release tag is missing}"
           version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
           apk="Aural-Music-${version}.apk"
@@ -84,7 +92,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME:?release tag is missing}"
+          tag="${RELEASE_TAG:?release tag is missing}"
           version="${tag#v}"
           release_dir="$RUNNER_TEMP/aural-release"
           apk="Aural-Music-${version}.apk"
